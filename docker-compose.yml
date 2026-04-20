@@ -1,0 +1,33 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: prod
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      PORT: ${PORT:-8080}
+      BLUEPRINT_DB_URL: /app/db/jobber.db
+    volumes:
+      - sqlite_data:/app/db
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+      args:
+        # Bake the backend URL into the Vite build so the static JS knows where /api lives.
+        # Inside Docker Compose the backend service hostname is "app".
+        VITE_API_URL: http://app:${PORT:-8080}
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - app
+
+volumes:
+  sqlite_data:

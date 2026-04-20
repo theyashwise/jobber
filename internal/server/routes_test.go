@@ -1,39 +1,49 @@
 package server
 
 import (
+	"database/sql"
 	"encoding/json"
-	"github.com/labstack/echo/v4"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"testing"
+
+	"github.com/labstack/echo/v4"
 )
 
-func TestHandler(t *testing.T) {
+type mockDB struct{}
+
+func (m *mockDB) Health() map[string]string { return map[string]string{"status": "up"} }
+func (m *mockDB) Close() error              { return nil }
+func (m *mockDB) DB() *sql.DB               { return nil }
+
+func TestHealthHandler(t *testing.T) {
 	e := echo.New()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	resp := httptest.NewRecorder()
 	c := e.NewContext(req, resp)
-	s := &Server{}
+
+	s := &Server{
+		db: &mockDB{},
+	}
+
 	// Assertions
-	if err := s.HelloWorldHandler(c); err != nil {
-		t.Errorf("handler() error = %v", err)
+	if err := s.healthHandler(c); err != nil {
+		t.Errorf("healthHandler() error = %v", err)
 		return
 	}
+
 	if resp.Code != http.StatusOK {
-		t.Errorf("handler() wrong status code = %v", resp.Code)
+		t.Errorf("healthHandler() wrong status code = %v", resp.Code)
 		return
 	}
-	expected := map[string]string{"message": "Hello World"}
+
 	var actual map[string]string
-	// Decode the response body into the actual map
 	if err := json.NewDecoder(resp.Body).Decode(&actual); err != nil {
-		t.Errorf("handler() error decoding response body: %v", err)
+		t.Errorf("healthHandler() error decoding response body: %v", err)
 		return
 	}
-	// Compare the decoded response with the expected value
-	if !reflect.DeepEqual(expected, actual) {
-		t.Errorf("handler() wrong response body. expected = %v, actual = %v", expected, actual)
-		return
+
+	if actual["status"] != "up" {
+		t.Errorf("healthHandler() expected status 'up', got %v", actual["status"])
 	}
 }
