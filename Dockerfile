@@ -58,11 +58,13 @@ RUN npm run build
 ##############################################
 # Stage 4 — Serve the built frontend
 ##############################################
-FROM node:25.9.0-slim AS frontend
+FROM nginx:stable-alpine AS frontend
 
-RUN npm install -g serve
+# Copy the built assets to the nginx html directory
+COPY --from=frontend_builder /frontend/dist /usr/share/nginx/html
 
-COPY --from=frontend_builder /frontend/dist /app/dist
+# Copy the custom nginx configuration
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 5173
-CMD ["serve", "-s", "/app/dist", "-l", "5173"]
+CMD ["nginx", "-g", "daemon off;"]
